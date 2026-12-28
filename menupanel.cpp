@@ -1,5 +1,7 @@
 // Starter UI hook: draws a panel over menus. Only for the libnba2k20_clean_opt.so you uploaded.
 #include <android/log.h>
+#include <cstdarg>
+#include <cstdio>
 #include <dlfcn.h>
 #include <link.h>
 #include <pthread.h>
@@ -10,7 +12,18 @@
 #include <atomic>
 #include <cstdint>
 
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "menupanel", __VA_ARGS__)
+// Logs to logcat and to Download/menupanel_log.txt
+static void LOG(const char* fmt, ...) {
+    char line[256];
+    va_list args; va_start(args, fmt);
+    vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    __android_log_print(ANDROID_LOG_INFO, "menupanel", "%s", line);
+    if (FILE* f = fopen("/sdcard/Download/menupanel_log.txt", "a")) {
+        fprintf(f, "%s\n", line);
+        fclose(f);
+    }
+}
 
 // Offsets from the uploaded lib (readelf -rW / nm -D). Recheck them if the lib changes.
 static const uintptr_t FN_MENU_DRAW  = 0xf3462c;   // Menu_CommonDraw
@@ -94,6 +107,7 @@ static bool patch(void** slot, void* hook) {
 }
 
 static void* install(void*) {
+    LOG("menupanel loaded");
     void* egl = dlopen("libEGL.so", RTLD_NOW);
     void* real_swap = egl ? dlsym(egl, "eglSwapBuffers") : nullptr;
     for (int i = 0; i < 600; i++, usleep(100000)) {     // wait up to 60 s
